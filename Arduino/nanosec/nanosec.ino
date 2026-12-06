@@ -152,7 +152,7 @@ void setup() {
 
 void loop() {
   tnow = micros();
-  tnowmillis = tnow / 1000;
+  tnowmillis = millis();
 
   // Performance check
   #if perfcheck
