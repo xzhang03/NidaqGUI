@@ -241,8 +241,14 @@ if nicfg.active
 
     % Get time
     starttime.local = datetime();
-    Nist_Time = tcpclient('time.nist.gov',13);
-    
+    try
+        % ConnectTimeout (s) so that no internet does not hang the start
+        Nist_Time = tcpclient('time.nist.gov', 13, 'ConnectTimeout', 3);
+    catch err
+        Nist_Time = [];
+        fprintf('NIST time not available: %s\n', err.message);
+    end
+
     % Reset arduino
     if (ischar(nicfg.ArduinoCOM) || nicfg.ArduinoCOM > -1) && ~isfield(nicfg, 'arduino_serial')
         disp('Starting Arduino...');
@@ -283,8 +289,10 @@ if nicfg.active
     end
     
     % Grab time (already set at the start of the experiment)
-    starttime.nist = read(Nist_Time);
-    starttime.nist = char(starttime.nist);
+    starttime.nist = ''; % Stays empty without a NIST connection
+    if ~isempty(Nist_Time)
+        starttime.nist = char(read(Nist_Time));
+    end
     
     tic;
     disp('Iterating');
