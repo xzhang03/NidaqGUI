@@ -67,7 +67,7 @@ disp('Saving...');
 if ~exist(fullfile(fp,fn_out), 'file') || ...
         input('Nidaq file already exist. Overwrite? (1 = Yes, 0 = No): ') == 1
     
-    save(fullfile(fp,fn_out), 'data', 'Fs', 'frequency', 'timestamps', 'channelnames', 'omniboxsetting', 'configfp');
+    save(fullfile(fp,fn_out), 'data', 'Fs', 'frequency', 'timestamps', 'channelnames', 'omniboxsetting', 'configfp', '-v7.3');
     saved = true;
 else
     saved = false;
