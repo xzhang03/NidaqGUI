@@ -237,6 +237,7 @@ if nicfg.active
     % Extrafun - initialcall (optional)
     if isfield(nicfg, 'extrafun')
         run(nicfg.extrafun.initialcall);
+        disp('Finished');
     end
 
     % Get time
