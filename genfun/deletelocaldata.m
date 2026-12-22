@@ -5,6 +5,9 @@ function deletelocaldata(varargin)
 % of szthresh bytes or less.
 % Files that fail the check (orphans) are copied to orphanpath\rig\missing\mouse
 % or orphanpath\rig\differs\mouse, and the local copy is kept.
+% Log files (*-log.bin) still on the disk were never converted to .mat. They
+% are copied to orphanpath\rig\unconverted\mouse without checking the server,
+% and the local copy is kept. Do not run this while a recording is going.
 % Nothing is deleted until you confirm.
 %
 % deletelocaldata(fp, serverpath, orphanpath, rig, genpath, szthresh, testmice)
@@ -37,7 +40,8 @@ if ~exist(serverpath, 'dir')
     error('Server path %s not found. Is the drive mapped?', serverpath);
 end
 
-flist = [dir(fullfile(fp, '*nidaq.mat')); dir(fullfile(fp, '*running.mat'))];
+flist = [dir(fullfile(fp, '*nidaq.mat')); dir(fullfile(fp, '*running.mat'));...
+    dir(fullfile(fp, '*-log.bin'))];
 
 %% Scan
 status = cell(length(flist), 1);
@@ -45,17 +49,23 @@ hwait = waitbar(0);
 for i = 1 : length(flist)
     waitbar(i/length(flist), hwait, sprintf('Comparing %i/%i', i, length(flist)));
 
-    % Mouse-Date-Run-type.mat
+    % Mouse-Date-Run-type.mat or Mouse-Date-Run-type-log.bin
     name = flist(i).name;
-    tok = regexp(name, '^([^-]+)-([^-]+)-.*(nidaq|running)\.mat$', 'tokens', 'once', 'ignorecase');
+    tok = regexp(name, '^([^-]+)-([^-]+)-.*(nidaq|running)(\.mat|-log\.bin)$', 'tokens', 'once', 'ignorecase');
     if isempty(tok)
         status{i} = 'badname';
         continue;
     end
-    [mouse, day, type] = tok{:};
+    [mouse, day, type, ext] = tok{:};
 
     if any(strcmpi(mouse, testmice))
         status{i} = 'test';
+        continue;
+    end
+
+    % Logs are deleted after a good save, so these were never converted
+    if strcmpi(ext, '-log.bin')
+        status{i} = 'unconverted';
         continue;
     end
 
@@ -80,6 +90,7 @@ close(hwait)
 %% Report
 groups = {'missing',  'KEEP (orphan): no server copy';...
           'differs',  'KEEP (orphan): server copy is different';...
+          'unconverted', 'KEEP (orphan): log file never converted';...
           'badname',  'KEEP: unrecognized file name';...
           'verified', 'DELETE: identical copy on server';...
           'test',     'DELETE: test mouse (server not checked)';...
@@ -96,7 +107,7 @@ for ig = 1 : size(groups, 1)
 end
 
 %% Upload orphans
-orphans = find(ismember(status, {'missing', 'differs'}));
+orphans = find(ismember(status, {'missing', 'differs', 'unconverted'}));
 nnew = 0;
 nthere = 0;
 failed = {};
@@ -106,7 +117,7 @@ for j = 1 : length(orphans)
     waitbar(j/length(orphans), hwait, sprintf('Uploading orphan %i/%i', j, length(orphans)));
 
     localfile = fullfile(flist(orphans(j)).folder, name);
-    % rig\missing\mouse or rig\differs\mouse
+    % rig\missing\mouse, rig\differs\mouse or rig\unconverted\mouse
     destdir = fullfile(orphanpath, rig, status{orphans(j)}, strtok(name, '-'));
     dest = fullfile(destdir, name);
 
