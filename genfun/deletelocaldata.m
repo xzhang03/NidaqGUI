@@ -6,8 +6,9 @@ function deletelocaldata(varargin)
 % Files that fail the check (orphans) are copied to orphanpath\rig\missing\mouse
 % or orphanpath\rig\differs\mouse, and the local copy is kept.
 % Log files (*-log.bin) still on the disk were never converted to .mat. They
-% are copied to orphanpath\rig\unconverted\mouse without checking the server,
-% and the local copy is kept. Do not run this while a recording is going.
+% are moved to orphanpath\rig\unconverted\mouse, test mice included: copied
+% there unless already copied, and the local file is deleted once the copy
+% checks out. Do not run this while a recording is going.
 % Nothing is deleted until you confirm.
 %
 % deletelocaldata(fp, serverpath, orphanpath, rig, genpath, szthresh, testmice)
@@ -58,14 +59,14 @@ for i = 1 : length(flist)
     end
     [mouse, day, type, ext] = tok{:};
 
-    if any(strcmpi(mouse, testmice))
-        status{i} = 'test';
-        continue;
-    end
-
     % Logs are deleted after a good save, so these were never converted
     if strcmpi(ext, '-log.bin')
         status{i} = 'unconverted';
+        continue;
+    end
+
+    if any(strcmpi(mouse, testmice))
+        status{i} = 'test';
         continue;
     end
 
@@ -90,7 +91,7 @@ close(hwait)
 %% Report
 groups = {'missing',  'KEEP (orphan): no server copy';...
           'differs',  'KEEP (orphan): server copy is different';...
-          'unconverted', 'KEEP (orphan): log file never converted';...
+          'unconverted', 'MOVE (orphan): log file never converted';...
           'badname',  'KEEP: unrecognized file name';...
           'verified', 'DELETE: identical copy on server';...
           'test',     'DELETE: test mouse (server not checked)';...
@@ -127,16 +128,22 @@ for j = 1 : length(orphans)
             nthere = nthere + 1;
         else
             failed{end+1} = sprintf('%s: a different file is already there', name); %#ok<AGROW>
+            continue;
         end
-        continue;
+    else
+        [~, ~] = mkdir(destdir);
+        [ok, msg] = copyfile(localfile, dest);
+        if ok && samecontent(localfile, dest)
+            nnew = nnew + 1;
+        else
+            failed{end+1} = sprintf('%s: %s', name, msg); %#ok<AGROW>
+            continue;
+        end
     end
 
-    [~, ~] = mkdir(destdir);
-    [ok, msg] = copyfile(localfile, dest);
-    if ok && samecontent(localfile, dest)
-        nnew = nnew + 1;
-    else
-        failed{end+1} = sprintf('%s: %s', name, msg); %#ok<AGROW>
+    % The orphan folder now has the log, so the local file can go
+    if strcmp(status{orphans(j)}, 'unconverted')
+        status{orphans(j)} = 'logmoved';
     end
 end
 close(hwait)
@@ -148,7 +155,7 @@ if ~isempty(orphans)
 end
 
 %% Delete
-deletelist = flist(ismember(status, {'verified', 'test', 'small'}));
+deletelist = flist(ismember(status, {'verified', 'logmoved', 'test', 'small'}));
 if isempty(deletelist)
     disp('Nothing to delete.');
     return;
