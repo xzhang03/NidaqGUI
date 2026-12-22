@@ -53,9 +53,18 @@ end
 %% List the server
 fprintf('Searching %s for nidaq and running files. This can take a while...\n', serverpath);
 tic;
-slist = dir(fullfile(serverpath, '**', '*.mat'));
-keep = ~cellfun(@isempty, regexpi({slist.name}, '(nidaq|running)\.mat$', 'once'));
-slist = slist(keep(:) & ~[slist.isdir]');
+% One top folder at a time, so you can see how far it has got
+top = dir(serverpath);
+top = top([top.isdir] & ~ismember({top.name}, {'.', '..'}));
+parts = cell(length(top) + 1, 1);
+parts{1} = datafiles(dir(fullfile(serverpath, '*.mat'))); % Files not in any folder
+for i = 1 : length(top)
+    fprintf('  %i/%i %s ... ', i, length(top), top(i).name);
+    tfolder = tic;
+    parts{i+1} = datafiles(dir(fullfile(serverpath, top(i).name, '**', '*.mat')));
+    fprintf('%i files, %.0f s\n', length(parts{i+1}), toc(tfolder));
+end
+slist = vertcat(parts{:});
 fprintf('Found %i files in %.0f s.\n', length(slist), toc);
 if isempty(slist)
     error('No nidaq or running files found in %s. Check the path.', serverpath);
@@ -199,6 +208,12 @@ for i = 1 : length(deletelist)
     delete(fullfile(deletelist(i).folder, deletelist(i).name))
 end
 fprintf('Deleted %i files.\n', length(deletelist));
+end
+
+% Keep only the *nidaq.mat and *running.mat files of a dir listing
+function list = datafiles(list)
+keep = ~cellfun(@isempty, regexpi({list.name}, '(nidaq|running)\.mat$', 'once'));
+list = list(keep(:) & ~reshape([list.isdir], [], 1));
 end
 
 % Same size, same first 1 MB and same last 1 MB
