@@ -13,7 +13,7 @@ function deletelocaldata(varargin)
 p = inputParser;
 addOptional(p, 'fp', '', @ischar); % Local data folder
 addOptional(p, 'serverpath', 'Z:\photometry', @ischar);
-addOptional(p, 'orphanpath', 'Z:\photometry\orphan_2026', @ischar);
+addOptional(p, 'orphanpath', 'Z:\photometry\_orphan_2026', @ischar);
 addOptional(p, 'rig', 'cerberus', @ischar);
 addOptional(p, 'genpath', 'C:\Users\zhanglab\Documents\MATLAB', @ischar); % Where the folder dialog opens
 addOptional(p, 'szthresh', 1e7, @(x) isnumeric(x) && isscalar(x)); % nidaq files this size or smaller are junk recordings
